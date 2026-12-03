@@ -55,7 +55,7 @@ TOKENIZER = tiktoken.get_encoding("cl100k_base")
 
 def truncate_to_tokens(text: str, max_tokens: int = MAX_TOKENS) -> str:
     """Truncate text to fit within the token limit using exact token counting."""
-    tokens = TOKENIZER.encode(text)
+    tokens = TOKENIZER.encode_ordinary(text)
     if len(tokens) <= max_tokens:
         return text
     truncated_tokens = tokens[:max_tokens]
@@ -296,7 +296,7 @@ async def get_openai_embeddings_batch(texts: List[str]) -> List[List[float]]:
     prepared = []
     token_counts = []
     for text in texts:
-        tokens = TOKENIZER.encode(text)
+        tokens = TOKENIZER.encode_ordinary(text)
         if len(tokens) <= MAX_TOKENS:
             prepared.append(text)
             token_counts.append(len(tokens))
@@ -305,7 +305,7 @@ async def get_openai_embeddings_batch(texts: List[str]) -> List[List[float]]:
             prepared.append(text)
             # A cut may end within a Unicode character; retain the original
             # count of the decoded text rather than assuming MAX_TOKENS.
-            token_counts.append(len(TOKENIZER.encode(text)))
+            token_counts.append(len(TOKENIZER.encode_ordinary(text)))
     texts = prepared
     client = await get_http_client()
     batches: List[List[str]] = []

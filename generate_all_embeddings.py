@@ -72,7 +72,7 @@ def strip_tags(html: str) -> str:
 
 def truncate_to_tokens(text: str, max_tokens: int = MAX_TOKENS) -> str:
     """Truncate text to exactly max_tokens using the cl100k_base tokenizer."""
-    tokens = _enc.encode(text)
+    tokens = _enc.encode_ordinary(text)
     if len(tokens) <= max_tokens:
         return text
     return _enc.decode(tokens[:max_tokens])
