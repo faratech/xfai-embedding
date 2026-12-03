@@ -100,6 +100,9 @@ if RERANK_WORKERS not in (1, 2, 4) or RERANK_TORCH_THREADS not in (1, 2, 4):
 # for one CPU. 4 is plenty for the load-once + per-request inference uses,
 # and avoids 8MB virtual stack × dozens of idle threads.
 THREAD_POOL = ThreadPoolExecutor(max_workers=RERANK_WORKERS, thread_name_prefix="xfai-rerank")
+# Dedicated single-worker pool for background 22-pair dedupe batches so they cannot
+# saturate interactive XenForo search reranks (3s timeout in EmbeddingClient.php).
+PAIR_THREAD_POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="xfai-rerank-pair")
 _PAIR_SCORE_CACHE = PairScoreCache()
 _INFERENCE_METRICS = InferenceMetrics()
 _PERFORMANCE_COUNTERS = {'pair_requests': 0, 'requested_pairs': 0, 'document_requests': 0,
@@ -613,9 +616,9 @@ async def rerank(request: RerankRequest):
         if PAIR_CACHE_ENABLED:
             scores = await _PAIR_SCORE_CACHE.scores(
                 (RERANK_MODEL_NAME, id(model), 'cross-encoder-predict-max512-v1'),
-                pairs, predict, THREAD_POOL)
+                pairs, predict, PAIR_THREAD_POOL)
         else:
-            scores = await asyncio.get_running_loop().run_in_executor(THREAD_POOL, predict, pairs)
+            scores = await asyncio.get_running_loop().run_in_executor(PAIR_THREAD_POOL, predict, pairs)
             scores = [float(s) for s in scores]
             import math
             if len(scores) != len(pairs) or not all(math.isfinite(s) for s in scores):
