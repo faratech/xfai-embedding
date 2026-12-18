@@ -479,11 +479,20 @@ class CombinedEmbeddingGenerator:
                         "_op_type": "update",
                         "_index": ES_INDEX,
                         "_id": f"post-{row['post_id']}",
-                        "doc": {"content_vector": emb}
+                        # MySQL is the raw store; ES dot_product needs unit
+                        # length (#822, #1461).
+                        "doc": {"content_vector": l2_normalize(emb)}
                     })
-                for ok, _ in streaming_bulk(self.es, actions, raise_on_error=False):
+                rejected = 0
+                for ok, info in streaming_bulk(self.es, actions, raise_on_error=False):
                     if ok:
                         filled += 1
+                    elif rejected < 3:
+                        rejected += count_bulk_rejections(ok, info, "backfill_es")
+                    else:
+                        rejected += 1
+                if rejected:
+                    print(f"  backfill_es: {rejected} of {len(actions)} docs rejected by ES", flush=True)
 
             if self.shutdown:
                 break
